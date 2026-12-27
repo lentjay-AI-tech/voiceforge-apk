@@ -1,5 +1,22 @@
-plugins{id 'com.android.application'}
-android{namespace 'com.lent.voiceforge';compileSdk 35
- defaultConfig{applicationId 'com.lent.voiceforge';minSdk 26;targetSdk 35;versionCode 1;versionName '1.0'}
- buildTypes{release{minifyEnabled false} debug{}}
- compileOptions{sourceCompatibility JavaVersion.VERSION_17;targetCompatibility JavaVersion.VERSION_17}}
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.lent.voiceforge'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.lent.voiceforge'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes {
+        release { minifyEnabled false }
+        debug { minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

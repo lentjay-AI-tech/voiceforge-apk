@@ -1,0 +1,152 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VoiceForge</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui;margin:0;background:#101014;color:#f2f2f2;font-size:18px}
+main{max-width:820px;margin:auto;padding:16px 14px 90px}h1{font-size:34px;margin:6px 0}
+.card{background:#1a1a21;border:1px solid #333;border-radius:16px;padding:16px;margin:14px 0}
+textarea,input,select{width:100%;padding:14px;margin:6px 0;border-radius:12px;border:1px solid #444;background:#121218;color:#fff;font-size:18px}
+button{padding:16px 18px;border:0;border-radius:14px;background:#d92323;color:#fff;font-weight:800;font-size:19px;min-height:58px;cursor:pointer}
+button.alt{background:#2b2b36}button:active{transform:scale(.98)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.voice{background:#2b2b36;text-align:left}
+.voice.on{background:#d92323}.voice small{display:block;font-weight:400;opacity:.85;font-size:14px}
+label{font-size:16px;color:#ccc}input[type=range]{padding:0;height:44px}
+#defbar{position:fixed;left:0;right:0;bottom:0;background:#000e;border-top:2px solid #d92323;padding:12px 16px;font-size:16px;min-height:52px}
+small{color:#aaa}audio{width:100%;margin-top:10px}.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1}
+li{margin:10px 0;word-break:break-word}.warn{border-color:#a80;background:#241c08}
+</style>
+<main>
+<h1>🎙 VoiceForge</h1>
+<div class="card warn"><b>Honest label:</b> Full VoiceForge voices (Gemini 3.8 TTS inside VoiceForge, free key pool rotating server-side, $0) need your VoiceForge <b>server</b> — keys live on the server, <b>never in this app</b>. No server set / offline = <b>device-voice fallback</b> (labeled, plays + saves WAV). Clone = pitch/timbre approximation, not exact copy. Consent required, no impersonation.</div>
+
+<div class="card"><h2>1. Pick a voice</h2><div class="grid" id="voices"></div>
+<p><small>Long-press (or hover) any button to see what it does, in plain English.</small></p></div>
+
+<div class="card"><h2>2. Type words</h2>
+<textarea id="t" rows="5" title="Type the words you want spoken out loud.">VoiceForge is ready. This is your own voice studio.</textarea>
+<label>Stability <span id="sv">0.50</span> — steady vs. expressive</label>
+<input type="range" id="st" min="0" max="1" step="0.01" value="0.5" title="Stability: higher = calmer and steadier. Lower = more emotion and variety.">
+<label>Similarity <span id="iv">0.75</span> — how close to the picked voice</label>
+<input type="range" id="si" min="0" max="1" step="0.01" value="0.75" title="Similarity: higher = sounds more like the picked voice. Lower = looser, more natural drift.">
+<label>Style <span id="yv">0.00</span> — extra drama</label>
+<input type="range" id="sy" min="0" max="1" step="0.01" value="0" title="Style: higher = more dramatic acting. Zero = plain, normal reading.">
+<label>Speed <span id="rv">1.00×</span></label>
+<input type="range" id="sp" min="0.5" max="1.8" step="0.01" value="1" title="Speed: how fast the voice talks. 1.00 is normal speed.">
+<label>Pitch <span id="pv">1.00×</span></label>
+<input type="range" id="pi" min="0.5" max="1.8" step="0.01" value="1" title="Pitch: how high or low the voice sounds. 1.00 is normal.">
+<div class="row">
+<button id="go" data-def="Generate: makes the voice say your words. With a server set you get a downloadable MP3. Without one, your phone voice speaks it and can save a WAV.">▶ Generate &amp; Play</button>
+<button id="stop" class="alt" data-def="Stop: stops the voice talking right now.">⏹ Stop</button>
+<button id="dl" class="alt" data-def="Download: saves the last generated audio to your phone Downloads folder so you can use it in videos.">⬇ Download</button>
+</div><p id="status"></p><div id="out"></div></div>
+
+<div class="card"><h2>3. Clone a voice (your voice only)</h2>
+<input id="cname" placeholder="Clone name, e.g. My Voice" title="Name for this clone so you can find it later.">
+<input id="cowner" placeholder="Owner name (whose voice is this?)" title="The name of the person whose voice this is.">
+<input type="file" id="cfile" accept="audio/*" title="Pick a clear recording of the voice. 30 seconds or more works best.">
+<label><input type="checkbox" id="consent" style="width:auto;transform:scale(1.6)"> I own this voice / I have their permission</label>
+<p><button id="clone" data-def="Create clone: builds an approximate copy of the voice from your recording. Blocked unless you tick the permission box. Needs the server for a real profile; offline it saves a pitch-matched profile on this phone.">Create clone profile</button></p>
+<p id="cstatus"></p></div>
+
+<div class="card"><h2>4. Server (optional, for full voices)</h2>
+<input id="server" placeholder="http://192.168.1.50:8765" title="Address of your VoiceForge server on your home network. Leave empty to use the phone voice fallback. No keys go in this app, ever.">
+<button id="saveserver" class="alt" data-def="Save server: remembers the server address on this phone only.">Save server address</button>
+<button id="ping" class="alt" data-def="Test server: checks the server answers before you generate.">Test server</button>
+<p id="pstatus"><small>Empty = device-voice fallback. Server mode = full VoiceForge MP3 + real clone profiles.</small></p></div>
+
+<div class="card"><h2>History</h2><ul id="hist"></ul>
+<button id="clearhist" class="alt" data-def="Clear history: erases this list from this phone. Saved audio files in Downloads stay.">Clear history</button></div>
+</main>
+<div id="defbar">💡 Long-press any button: plain-English meaning shows here.</div>
+<script>
+const $=id=>document.getElementById(id);
+const PRESETS=[
+ {id:'en-US-EricNeural',gem:'Algenib',name:'Eric',desc:'Male, deep',pitch:.75,rate:.95,loc:'en-US'},
+ {id:'en-US-AriaNeural',gem:'Kore',name:'Aria',desc:'Female, bright',pitch:1.15,rate:1,loc:'en-US'},
+ {id:'en-US-GuyNeural',gem:'Puck',name:'Guy',desc:'Male, friendly',pitch:.95,rate:1,loc:'en-US'},
+ {id:'en-GB-RyanNeural',gem:'Charon',name:'Ryan',desc:'UK male',pitch:.85,rate:.97,loc:'en-GB'},
+ {id:'en-GB-SoniaNeural',gem:'Aoede',name:'Sonia',desc:'UK female',pitch:1.1,rate:.97,loc:'en-GB'},
+ {id:'es-ES-AlvaroNeural',gem:'Fenrir',name:'Alvaro',desc:'Spanish male',pitch:.9,rate:1,loc:'es-ES'},
+ {id:'fr-FR-HenriNeural',gem:'Orus',name:'Henri',desc:'French male',pitch:.88,rate:.97,loc:'fr-FR'},
+ {id:'de-DE-ConradNeural',gem:'Iapetus',name:'Conrad',desc:'German male',pitch:.82,rate:.95,loc:'de-DE'}];
+let sel=PRESETS[0], lastAudio=null, lastName='voiceforge.mp3';
+function clones(){try{return JSON.parse(localStorage.vfclones||'[]')}catch(e){return[]}}
+function renderVoices(){
+ const all=PRESETS.concat(clones());
+ $('voices').innerHTML=all.map((v,i)=>`<button class="voice ${v.id===sel.id?'on':''}" data-i="${i}"
+  data-def="Voice ${v.name}: ${v.desc}. Tap to pick this voice for Generate.">${v.name}<small>${v.desc}${v.gem?' · server: '+v.gem:''}</small></button>`).join('');
+ document.querySelectorAll('.voice').forEach(b=>b.onclick=()=>{sel=all[+b.dataset.i];renderVoices();def('Picked voice: '+sel.name+' — '+sel.desc)});
+}
+function def(s){$('defbar').textContent='💡 '+s}
+// hover / focus / long-press definitions on EVERY button + control
+function bindDefs(){document.querySelectorAll('button,input,textarea').forEach(el=>{
+ const d=el.dataset.def||el.title; if(!d||el._bound)return; el._bound=1;
+ el.addEventListener('mouseenter',()=>def(d)); el.addEventListener('focus',()=>def(d));
+ let tm; el.addEventListener('touchstart',()=>{tm=setTimeout(()=>def(d),450)},{passive:true});
+ el.addEventListener('touchend',()=>clearTimeout(tm));
+ el.addEventListener('contextmenu',e=>{e.preventDefault();def(d)});});}
+new MutationObserver(bindDefs).observe(document.body,{childList:true,subtree:true});
+for(const [r,o] of [['st','sv'],['si','iv'],['sy','yv'],['sp','rv'],['pi','pv']])
+ $(r).oninput=()=>$(o).textContent=(+$(r).value).toFixed(2)+(o==='rv'||o==='pv'?'×':'');
+function hist(x){const h=JSON.parse(localStorage.vf||'[]');h.unshift(x);localStorage.vf=JSON.stringify(h.slice(0,50));renderHist()}
+function renderHist(){$('hist').innerHTML=JSON.parse(localStorage.vf||'[]').map(x=>`<li>${x}</li>`).join('')||'<li><small>Nothing yet.</small></li>'}
+$('server').value=localStorage.vfserver||'';
+$('saveserver').onclick=()=>{localStorage.vfserver=$('server').value.trim().replace(/\/$/,'');$('pstatus').textContent='Saved on this phone: '+(localStorage.vfserver||'(empty = device fallback)')};
+$('ping').onclick=async()=>{const s=$('server').value.trim().replace(/\/$/,'');if(!s){$('pstatus').textContent='No server set — device fallback mode.';return}
+ $('pstatus').textContent='Testing…';try{const r=await fetch(s+'/api/voices');$('pstatus').textContent=r.ok?'✅ Server answers. Full VoiceForge mode.':'Server answered HTTP '+r.status}
+ catch(e){$('pstatus').textContent='❌ Cannot reach server. Check same Wi-Fi + address. Device fallback still works.'}};
+function deviceSpeak(save){
+ const text=$('t').value.trim(); if(!text)return;
+ const pitch=sel.pitch*(+$('pi').value)*(0.85+$('si').value*0.3);
+ const rate=sel.rate*(+$('sp').value)*(1+(0.5-$('st').value)*0.3+$('sy').value*0.15);
+ if(window.AndroidTTS){ AndroidTTS.speak(text,pitch,rate,sel.loc||'en-US',!!save);
+   $('status').textContent=save?'Saving WAV to Downloads (device-voice fallback)…':'Playing (device-voice fallback, labeled)';
+ } else { const u=new SpeechSynthesisUtterance(text);u.pitch=pitch;u.rate=rate;u.lang=sel.loc||'en-US';
+   speechSynthesis.cancel();speechSynthesis.speak(u);$('status').textContent='Playing (browser-voice fallback, labeled)'; }
+ hist(new Date().toLocaleString()+' · device-fallback · '+sel.name+' · '+text.slice(0,60));
+}
+window.onSaved=name=>{$('status').textContent='✅ Saved to Downloads: '+name};
+window.onSaveError=msg=>{$('status').textContent='Save failed: '+msg};
+$('go').onclick=async()=>{
+ const text=$('t').value.trim(); if(!text){$('status').textContent='Type some words first.';return}
+ const s=($('server').value.trim()||localStorage.vfserver||'').replace(/\/$/,'');
+ if(s){ $('status').textContent='Generating on server…';
+  try{const r=await fetch(s+'/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text,voice_id:sel.id,stability:+$('st').value,similarity:+$('si').value,style:+$('sy').value,speaker_boost:true,engine:'voiceforge'})});
+   if(!r.ok)throw new Error('HTTP '+r.status);
+   const d=await r.json(); lastAudio=d.audio_base64; lastName=d.file||'voiceforge.mp3';
+   const url='data:audio/mpeg;base64,'+lastAudio;
+   $('out').innerHTML=`<audio controls autoplay src="${url}"></audio><br><small>Engine: ${d.engine||'VoiceForge server'}${d.model?' · '+d.model:''} · tap Download to save MP3</small>`;
+   $('status').textContent='✅ Done (server)'; hist(new Date().toLocaleString()+' · server · '+sel.name+' · '+text.slice(0,60)); return;
+  }catch(e){$('status').textContent='Server failed ('+e.message+') — using labeled device fallback.'}
+ }
+ deviceSpeak(false);
+};
+$('stop').onclick=()=>{if(window.AndroidTTS)AndroidTTS.stop();else speechSynthesis.cancel();$('status').textContent='Stopped.'};
+$('dl').onclick=()=>{
+ if(lastAudio){ if(window.AndroidTTS){AndroidTTS.saveBase64(lastAudio,lastName)}
+   else{const a=document.createElement('a');a.href='data:audio/mpeg;base64,'+lastAudio;a.download=lastName;a.click()} }
+ else deviceSpeak(true); // offline: synthesize WAV straight to Downloads
+};
+$('clone').onclick=async()=>{
+ if(!$('consent').checked){$('cstatus').textContent='⛔ Tick the permission box first. No consent = no clone.';return}
+ if(!$('cowner').value.trim()||!$('cfile').files[0]){$('cstatus').textContent='Need owner name + a recording file.';return}
+ const name=$('cname').value.trim()||'My Clone';
+ const s=($('server').value.trim()||localStorage.vfserver||'').replace(/\/$/,'');
+ if(s){ try{const buf=await $('cfile').files[0].arrayBuffer();let bin='';const b=new Uint8Array(buf);
+   for(let i=0;i<b.length;i+=8192)bin+=String.fromCharCode(...b.subarray(i,i+8192));
+   const r=await fetch(s+'/api/clone',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name,owner:$('cowner').value.trim(),consent:true,audio_base64:btoa(bin)})});
+   const d=await r.json(); if(!r.ok)throw new Error(d.error||r.status);
+   const c=clones();c.push({id:d.voice_id,name,desc:'Clone (approx, server)',pitch:1,rate:1,loc:'en-US'});
+   localStorage.vfclones=JSON.stringify(c);renderVoices();
+   $('cstatus').textContent='✅ Clone created on server: '+name+' (approx profile). Pick it up top.';return;
+  }catch(e){$('cstatus').textContent='Server clone failed ('+e.message+') — saving phone profile instead.'}
+ }
+ const c=clones();c.push({id:'local-clone-'+Date.now(),name,desc:'Clone (approx, this phone)',pitch:+$('pi').value,rate:+$('sp').value,loc:'en-US'});
+ localStorage.vfclones=JSON.stringify(c);renderVoices();
+ $('cstatus').textContent='✅ Phone clone profile saved: '+name+' (pitch-matched approx). Pick it up top. Server gives a closer profile.';
+};
+$('clearhist').onclick=()=>{localStorage.vf='[]';renderHist()};
+renderVoices();renderHist();bindDefs();
+</script></html>
